@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
+
 @RestController
 @Slf4j
 @RequiredArgsConstructor
@@ -32,27 +33,44 @@ public class Assignment5 implements AssignmentEndpoint {
   @PostMapping("/challenge/5")
   @ResponseBody
   public AttackResult login(
-      @RequestParam String username_login, @RequestParam String password_login) throws Exception {
-    if (!StringUtils.hasText(username_login) || !StringUtils.hasText(password_login)) {
+      @RequestParam String username_login,
+      @RequestParam String password_login) throws Exception {
+
+    if (!StringUtils.hasText(username_login)
+        || !StringUtils.hasText(password_login)) {
       return failed(this).feedback("required4").build();
     }
-    if (!"Larry".equals(username_login)) {
-      return failed(this).feedback("user.not.larry").feedbackArgs(username_login).build();
-    }
-    try (var connection = dataSource.getConnection()) {
-      PreparedStatement statement =
-          connection.prepareStatement(
-              "select password from challenge_users where userid = '"
-                  + username_login
-                  + "' and password = '"
-                  + password_login
-                  + "'");
-      ResultSet resultSet = statement.executeQuery();
 
-      if (resultSet.next()) {
-        return success(this).feedback("challenge.solved").feedbackArgs(flags.getFlag(5)).build();
-      } else {
-        return failed(this).feedback("challenge.close").build();
+    if (!"Larry".equals(username_login)) {
+      return failed(this)
+          .feedback("user.not.larry")
+          .feedbackArgs(username_login)
+          .build();
+    }
+
+    String sql =
+        "SELECT password FROM challenge_users "
+            + "WHERE userid = ? AND password = ?";
+
+    try (var connection = dataSource.getConnection();
+         PreparedStatement statement =
+             connection.prepareStatement(sql)) {
+
+      statement.setString(1, username_login);
+      statement.setString(2, password_login);
+
+      try (ResultSet resultSet = statement.executeQuery()) {
+
+        if (resultSet.next()) {
+          return success(this)
+              .feedback("challenge.solved")
+              .feedbackArgs(flags.getFlag(5))
+              .build();
+        }
+
+        return failed(this)
+            .feedback("challenge.close")
+            .build();
       }
     }
   }
