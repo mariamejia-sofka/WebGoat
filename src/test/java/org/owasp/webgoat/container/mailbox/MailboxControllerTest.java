@@ -145,4 +145,46 @@ class MailboxControllerTest extends LessonTest {
         .andExpect(view().name("mailbox"))
         .andExpect(content().string(not(containsString("Click this mail"))));
   }
+
+  // ===== NEGATIVE TESTS FOR /mail/count =====
+
+  @Test
+  public void countShouldReturnUnauthorizedWithoutAuthentication() throws Exception {
+    this.mockMvc
+        .perform(get("/mail/count"))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  public void countShouldNotLeakAnotherUserMailCount() throws Exception {
+    Mockito.when(mailbox.countByRecipientAndReadFalse("userA")).thenReturn(5);
+    Mockito.when(mailbox.countByRecipientAndReadFalse("userB")).thenReturn(10);
+
+    this.mockMvc
+        .perform(get("/mail/count").principal(user("userA")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.count", is(5)));
+  }
+
+  @Test
+  public void countShouldNotReturnMailCountForDifferentUser() throws Exception {
+    Mockito.when(mailbox.countByRecipientAndReadFalse("userA")).thenReturn(5);
+
+    this.mockMvc
+        .perform(get("/mail/count").principal(user("userB")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.count", is(0)));
+  }
+
+  @Test
+  public void countEndpointShouldNotExposeInternalErrorDetails() throws Exception {
+    Mockito.when(mailbox.countByRecipientAndReadFalse("userA"))
+        .thenThrow(new IllegalStateException("Database connection failed"));
+
+    this.mockMvc
+        .perform(get("/mail/count").principal(user("userA")))
+        .andExpect(status().isInternalServerError())
+        .andExpect(content().string(not(containsString("IllegalStateException"))))
+        .andExpect(content().string(not(containsString("Database connection failed"))));
+  }
 }
